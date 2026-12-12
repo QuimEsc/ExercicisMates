@@ -98,29 +98,41 @@ Significa:
   Sistema de tres equacions amb tres incognites.
 
 
-LIMITS
-Forma:
-  lim(variable->valor) expressio
+LÍMITS
+Sintaxi
+  lim(variable->valor)(funció)
 
-Exemple:
+Els dos blocs de parèntesis són obligatoris. El primer indica la tendència de
+la variable i el segon delimita tota la funció. Pots posar espais entre els
+blocs amb el mateix resultat. Els operadors que van després del segon bloc
+actuen sobre el resultat del límit.
+
+Límit senzill
+  lim(x->2)(x^2+3x)
+
+Límit de tota una fracció
+  lim(x->2)((x^2-4)/(x-2))
+
+Divisió del resultat del límit per x-2
+  lim(x->2)(x^2-4)/(x-2)
   lim(x->2) (x^2-4)/(x-2)
 
-Significa:
-  Limit quan x tendeix a 2 de la fraccio indicada.
+Límits laterals per l'esquerra i per la dreta
+  lim(x->0-)(1/x)
+  lim(x->0+)(1/x)
 
-Exemples laterals:
-  lim(x->0-) 1/x
-  lim(x->0+) 1/x
+Límits en l'infinit i en menys infinit
+  lim(x->inf)(1/x)
+  lim(x->-inf)(1/x)
 
-Significa:
-  El primer es quan x tendeix a 0 per l'esquerra.
-  El segon es quan x tendeix a 0 per la dreta.
+Igualtat entre dos límits
+  lim(x->a)(x^2/x^3) = lim(x->a)(1/x)
 
-Exemple amb infinit:
-  lim(x->inf) 1/x
+Cadena d'igualtats
+  lim(x->2)((x^2-4)/(x-2)) = lim(x->2)(x+2) = 4
 
-Significa:
-  Limit quan x tendeix a infinit.
+La sintaxi antiga sense el segon bloc, com lim(x->2) x^2, deixa de ser
+vàlida. Escriu lim(x->2)(x^2) per delimitar la funció.
 
 
 INTEGRALS
@@ -176,7 +188,7 @@ Forma:
   sin(x), cos(x), tan(x), ln(x), log(x), exp(x)
 
 Exemple:
-  lim(x->0) sin(x)/x
+  lim(x->0)(sin(x)/x)
 
 Significa:
   Limit classic del quocient sin(x)/x quan x tendeix a 0.

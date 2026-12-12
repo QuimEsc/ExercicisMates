@@ -1541,6 +1541,10 @@ function findNextSpecialMathConstruct(line, startIndex) {
     for (var i = startIndex; i < line.length; i++) {
         var special = parseSpecialMathConstructAt(line, i);
         if (special) {
+            if (special.keyword === "lim") {
+                i = special.end - 1;
+                continue;
+            }
             special.start = i;
             if (isSpecialConstructPartOfMathExpression(line, special)) {
                 continue;
@@ -1710,16 +1714,21 @@ function parseLimitConstruct(line, index) {
         return null;
     }
 
-    var expressionStart = skipSpaces(line, block.end);
-    var expression = line.slice(expressionStart).trim();
-    var latex = "\\lim_{" + variable + "\\to " + limitTargetToLatex(target) + "}";
-    if (expression) {
-        latex += " " + mathExpressionToLatex(expression);
+    var functionStart = skipSpaces(line, block.end);
+    if (line.charAt(functionStart) !== "(") {
+        return null;
     }
 
+    var functionBlock = readParenthesizedContent(line, functionStart);
+    if (!functionBlock || !functionBlock.content.trim()) {
+        return null;
+    }
+
+    var latex = "\\lim\\limits_{" + variable + "\\to " + limitTargetToLatex(target) + "}";
     return {
-        end: line.length,
-        latex: latex
+        end: functionBlock.end,
+        keyword: "lim",
+        latex: latex + mathExpressionToLatex(functionBlock.content, true)
     };
 }
 
@@ -1808,7 +1817,7 @@ function buildIntegralLatex(lowerLimit, upperLimit, integrand, variable) {
     return latex + " " + mathExpressionToLatex(integrand) + "\\,d" + variable;
 }
 
-function mathExpressionToLatex(expression) {
+function mathExpressionToLatex(expression, parenthesizeSumOrRelation) {
     var value = (expression || "").toString().trim();
     if (!value) {
         return "";
@@ -1816,7 +1825,9 @@ function mathExpressionToLatex(expression) {
 
     var parsed = tryParseMathExpression(value);
     if (parsed) {
-        return parsed.latex;
+        return parenthesizeSumOrRelation === true && needsParenthesesInProduct(parsed.ast)
+            ? wrapWithParentheses(parsed.latex)
+            : parsed.latex;
     }
 
     return value.replace(/\binf\b/gi, "\\infty");
@@ -1995,16 +2006,16 @@ function tokenizeMixedLine(line) {
             continue;
         }
 
-        var mixedMatrixToken = parseMatrixExpressionToken(line, i);
-        if (mixedMatrixToken) {
+        var specialToken = parseLimitConstruct(line, i) || parseMatrixExpressionToken(line, i);
+        if (specialToken) {
             tokens.push({
                 type: "specialMath",
-                value: line.slice(i, mixedMatrixToken.end),
-                latex: mixedMatrixToken.latex,
+                value: line.slice(i, specialToken.end),
+                latex: specialToken.latex,
                 start: i,
-                end: mixedMatrixToken.end
+                end: specialToken.end
             });
-            i = mixedMatrixToken.end;
+            i = specialToken.end;
             continue;
         }
 
@@ -2112,6 +2123,14 @@ function tryParseMathExpression(expression) {
         return null;
     }
 
+    if (tokens.some(function(token) { return token.keyword === "lim"; })) {
+        tokens.forEach(function(token) {
+            if (token.type === "name" && /^inf$/i.test(token.value)) {
+                token.value = "\\infty";
+            }
+        });
+    }
+
     var state = {
         tokens: tokens,
         current: 0
@@ -2142,16 +2161,17 @@ function tokenizeMathExpression(expression) {
             continue;
         }
 
-        var matrixToken = parseMatrixExpressionToken(expression, i);
-        if (matrixToken) {
+        var specialToken = parseLimitConstruct(expression, i) || parseMatrixExpressionToken(expression, i);
+        if (specialToken) {
             tokens.push({
                 type: "specialMath",
-                value: expression.slice(i, matrixToken.end),
-                latex: matrixToken.latex,
+                value: expression.slice(i, specialToken.end),
+                latex: specialToken.latex,
+                keyword: specialToken.keyword,
                 start: i,
-                end: matrixToken.end
+                end: specialToken.end
             });
-            i = matrixToken.end;
+            i = specialToken.end;
             continue;
         }
 
@@ -2342,7 +2362,8 @@ function parsePrimaryExpression(state) {
     }
 
     if (matchType(state, "specialMath")) {
-        return { type: "specialMath", latex: previousToken(state).latex };
+        var special = previousToken(state);
+        return { type: "specialMath", latex: special.latex, keyword: special.keyword };
     }
 
     if (peekToken(state) && peekToken(state).type === "name" && peekToken(state).value === "P" && peekToken(state, 1) && peekToken(state, 1).type === "op" && peekToken(state, 1).value === "(") {
@@ -2582,7 +2603,7 @@ function needsParenthesesInUnary(node) {
 }
 
 function needsParenthesesInPowerBase(node) {
-    return node && (node.type === "binary" || node.type === "relation" || node.type === "unary");
+    return node && (node.type === "binary" || node.type === "relation" || node.type === "unary" || node.keyword === "lim");
 }
 
 function needsParenthesesInProduct(node) {
